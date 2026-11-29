@@ -89,7 +89,7 @@ const DEFS: Def[] = [
   { pattern: /^\/v1\/dashboard$/, methods: { GET: read("dashboardLegacy") } },
   { pattern: /^\/v1\/devices\/self$/, methods: { DELETE: { name: "unpair", rate: "write", cacheable: false, hasBody: false } } },
   {
-    // Push notifications (plugin 1.1.0, licensed servers): a device's own settings, so private and never cached.
+    // Push notifications (plugin 1.0.1, licensed servers): a device's own settings, so private and never cached.
     pattern: /^\/v1\/devices\/self\/push$/,
     methods: {
       GET: { name: "pushSettings", rate: "read", cacheable: false, hasBody: false },
