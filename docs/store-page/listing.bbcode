@@ -1,0 +1,79 @@
+[CENTER][URL='https://mcdashboard.org/en/docs/proxy/'][IMG]https://mcdashboard.org/assets/store/proxy-logo.png[/IMG][/URL]
+[B][SIZE=3][COLOR=#808080]Free and open source under the AGPL-3.0. No paid proxy tier; the app and server licence are separate.[/COLOR][/SIZE][/B]
+[SIZE=3][URL='https://mcdashboard.org/en/docs/proxy/']Documentation[/URL] • [URL='https://github.com/MVdWSoftware/mcdashboard-proxy']Source[/URL][/SIZE][/CENTER]
+
+[SIZE=5][B]The caching, rate-limiting edge for your Minecraft server.[/B][/SIZE]
+
+[SIZE=5]MCDashboard-proxy is optional. It sits between the MCDashboard app and the plugin, speaks the plugin's [B]v1[/B] API and changes nothing about it: players add the proxy's address, pair as usual, and see the same dashboards, while the Minecraft host stays off the public internet.[/SIZE]
+
+[SIZE=5][B]Requirements:[/B] the MCDashboard plugin (API [B]v1[/B]), Docker or Node.js 22+, Redis when you run more than one node, and a TLS terminator in front of the proxy.[/SIZE]
+
+[IMG]https://mcdashboard.org/assets/store/proxy-sec-why.png[/IMG]
+
+[SIZE=5]• [B]Cache first.[/B] Answers live in Redis for exactly the plugin's [B]min-interval[/B], keyed by caller scope: anonymous requests share public answers, and a player's answers stay with that player.[/SIZE]
+[SIZE=5]• [B]Protect the game thread.[/B] Only the API routes are forwarded, requests are validated and bounded, and at most 32 are in flight towards the plugin ([B]503[/B] beyond that).[/SIZE]
+[SIZE=5]• [B]Revoke instantly.[/B] The plugin's event stream or webhooks remove a revoked device on every node, cached answers included.[/SIZE]
+[SIZE=5]• [B]Keep the origin private.[/B] The plugin's ports [B]1553[/B]/[B]1554[/B] stay firewalled; only the proxy is public.[/SIZE]
+[SIZE=5]• [B]Scale out.[/B] Add nodes behind one Redis; cache, rate limits and revocations are shared.[/SIZE]
+
+[SIZE=5]For a small private server the plugin's own HTTPS server is enough. The proxy is for public, busy or multi-node setups.[/SIZE]
+
+[IMG]https://mcdashboard.org/assets/store/proxy-sec-how.png[/IMG]
+
+[CENTER][IMG]https://mcdashboard.org/assets/store/proxy-diagram-direct.png[/IMG][/CENTER]
+
+[SIZE=5][B]1.[/B] The app calls the proxy over HTTPS/WSS.[/SIZE]
+[SIZE=5][B]2.[/B] The proxy validates the route, applies the rate limit and optional token check, then looks in the cache.[/SIZE]
+[SIZE=5][B]3.[/B] On a miss it calls the plugin, stores the answer for the plugin's [B]max-age[/B], and returns it.[/SIZE]
+
+[SIZE=5]The cache key includes the path, sorted query, supported language and caller scope; concurrent misses are coalesced and a stale copy is served while the plugin restarts. Details: [URL='https://github.com/MVdWSoftware/mcdashboard-proxy/blob/main/docs/architecture.md']architecture notes[/URL].[/SIZE]
+
+[IMG]https://mcdashboard.org/assets/store/proxy-sec-tunnel.png[/IMG]
+
+[CENTER][IMG]https://mcdashboard.org/assets/store/proxy-diagram-tunnel.png[/IMG][/CENTER]
+
+[SIZE=5]Use it when the Minecraft server cannot accept inbound connections: the plugin dials out to the proxy, and the proxy never connects in. REST requests, live streams and device revocations all travel over that one WebSocket. Only discovery stays reachable on the game server, so the app can find the proxy.[/SIZE]
+
+[CODE]# proxy
+TUNNEL_TOKEN=<32+ character key>
+TUNNEL_ALLOWED_IPS=<the Minecraft host, or its network>
+
+# plugin config.yml
+tunnel:
+  enabled: true
+  url: "wss://proxy.example.com/tunnel"
+  key: "<the same key>"
+server:
+  discovery-only: true
+  endpoints: ["https://proxy.example.com"][/CODE]
+
+[SIZE=5]• [B]Admission.[/B] The key is sent as a bearer token, never in the URL; an optional address allowlist, an attempt rate limit and TLS protect the upgrade. A peer outside the allowlist gets a plain [B]404[/B].[/SIZE]
+[SIZE=5]• [B]Health.[/B] Both ends ping, a silent connection is dropped after 60 seconds, and the plugin reconnects with exponential backoff and jitter. [B]GET /tunnelz[/B] and [B]mcdp_tunnel_connected[/B] show the state.[/SIZE]
+[SIZE=5]• [B]Versioned.[/B] The proxy advertises the API features it can carry ([B]presets[/B], [B]history-points[/B], [B]upload[/B], [B]client-verification[/B], [B]player-names[/B], [B]push[/B]); the plugin publishes only the intersection, so an older proxy hides what it would drop instead of breaking it.[/SIZE]
+
+[SIZE=5][URL='https://mcdashboard.org/en/docs/proxy/#the-reverse-tunnel']Tunnel documentation[/URL].[/SIZE]
+
+[IMG]https://mcdashboard.org/assets/store/proxy-sec-deploy.png[/IMG]
+
+[CODE]docker compose up -d
+# or: docker run -d --name mcdashboard-proxy --env-file proxy.env -p 8080:8080 \
+#       ghcr.io/mvdwsoftware/mcdashboard-proxy:latest[/CODE]
+
+[SIZE=5][B]1.[/B] On the plugin: [B]server.host[/B] to a proxy-only address, [B]server.tls.mode: off[/B], and the proxy in [B]security.trusted-proxies[/B].[/SIZE]
+[SIZE=5][B]2.[/B] Firewall [B]1553[/B]/[B]1554[/B] to the proxy, put TLS in front of [B]8080[/B], and set [B]TRUSTED_PROXIES[/B].[/SIZE]
+[SIZE=5][B]3.[/B] Point players at the proxy with [B]server.endpoints[/B], or let them enter its address in the app. Pairing is unchanged.[/SIZE]
+
+[SIZE=5][URL='https://github.com/MVdWSoftware/mcdashboard-proxy/blob/main/docs/deployment.md']Docker, image tags, Caddy/nginx and sizing[/URL].[/SIZE]
+
+[IMG]https://mcdashboard.org/assets/store/proxy-sec-ops.png[/IMG]
+
+[SIZE=5]The admin port exposes [B]/healthz[/B], [B]/readyz[/B], [B]/tunnelz[/B] and Prometheus [B]/metrics[/B]. If Redis drops, the proxy keeps serving from memory and [B]/readyz[/B] stays up; a saturated plugin gets [B]503[/B], not a queue. See [URL='https://github.com/MVdWSoftware/mcdashboard-proxy/blob/main/docs/configuration.md']configuration[/URL] and [URL='https://github.com/MVdWSoftware/mcdashboard-proxy/blob/main/docs/security.md']security[/URL].[/SIZE]
+
+[IMG]https://mcdashboard.org/assets/store/proxy-sec-docs.png[/IMG]
+
+[SIZE=5][URL='https://mcdashboard.org/en/docs/proxy/']MCDashboard-proxy documentation[/URL][/SIZE]
+[SIZE=5][URL='https://mcdashboard.org/en/docs/server/installation/']Plugin installation[/URL] • [URL='https://mcdashboard.org/en/docs/server/configuration/']plugin configuration[/URL] • [URL='https://mcdashboard.org/en/docs/server/security/']plugin security[/URL] • [URL='https://mcdashboard.org/en/docs/app/']app guide[/URL][/SIZE]
+[SIZE=5][URL='https://github.com/MVdWSoftware/mcdashboard-proxy/blob/main/docs/configuration.md']Configuration reference[/URL] • [URL='https://github.com/MVdWSoftware/mcdashboard-proxy/blob/main/docs/architecture.md']architecture[/URL] • [URL='https://github.com/MVdWSoftware/mcdashboard-proxy/blob/main/docs/tunnel.md']tunnel[/URL] • [URL='https://github.com/MVdWSoftware/mcdashboard-proxy/blob/main/docs/deployment.md']deployment[/URL] • [URL='https://github.com/MVdWSoftware/mcdashboard-proxy/blob/main/docs/security.md']security[/URL][/SIZE]
+[SIZE=5][URL='https://github.com/MVdWSoftware/mcdashboard-proxy']Source and releases[/URL] • [URL='https://github.com/MVdWSoftware/mcdashboard-proxy/pkgs/container/mcdashboard-proxy']container image[/URL] • [URL='https://play.google.com/store/apps/details?id=org.mcdashboard.app']Google Play[/URL] • [URL='https://apps.apple.com/app/id6836318219']App Store[/URL][/SIZE]
+
+[CENTER][SIZE=3][I](c) 2026 MVdW-Software. MCDashboard, the plugin and the app are products of MVdW-Software (BE 0729.544.225). The proxy is licensed under the GNU AGPL v3. PlaceholderAPI, Spigot, Paper, Velocity and BungeeCord are projects of third parties. Not an official Minecraft product: not approved by or associated with Mojang or Microsoft.[/I][/SIZE][/CENTER]
