@@ -1,6 +1,6 @@
 {
   "name": "mcdashboard-proxy",
-  "version": "0.1.0",
+  "version": "1.0.1",
   "description": "Caching, rate-limiting reverse proxy that shields an MCDashboard Minecraft server from abuse",
   "license": "AGPL-3.0-or-later",
   "packageManager": "pnpm@11.29.0",
