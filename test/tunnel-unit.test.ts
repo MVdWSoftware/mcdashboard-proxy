@@ -79,7 +79,7 @@ describe("tunnel hub", () => {
     const h = new TunnelHub(extra.timeoutMs ?? 1000, extra.maxChannels ?? 2, revocations, metrics, (m) => logs.push(m), { pingMs: 1000, deadMs: 3000, helloMs: 1500 });
     return { h, revocations, metrics, logs };
   }
-  const connect = (h: TunnelHub, head = Buffer.alloc(0)) => {
+  const connect = (h: TunnelHub, head: Buffer = Buffer.alloc(0)) => {
     const sock = new FakeSocket();
     h.adopt(sock as unknown as Socket, head);
     return sock;
