@@ -13,3 +13,6 @@
 - Runtime dependency: `ioredis` only. Redis failures fall back to memory (`FallbackStore`).
 - Commands: `pnpm lint && pnpm test && pnpm build`.
 - Docs: module docs live in `docs/`; keep them current in the same change.
+- **Changesets track the changelog.** Every operator- or client-visible change adds `.changeset/<name>.md` (`pnpm changeset`,
+  package `mcdashboard-proxy`, patch/minor/major). Never edit `CHANGELOG.md` by hand for a new version: a release runs
+  `pnpm changeset version`, commits it and tags `vX.Y.Z` (see `CONTRIBUTING.md`).

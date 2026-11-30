@@ -45,8 +45,8 @@ docker compose up -d                         # with Redis, from this checkout
 The `Image` workflow publishes on its own, after the same smoke test:
 
 - a push to `main` publishes `edge`, `latest`, `main` and `sha-<commit>`;
-- a `vX.Y.Z` tag publishes `X.Y.Z`, `X.Y` and `latest` (bump `version` in `package.json`, update `CHANGELOG.md`, then
-  tag and push the tag).
+- a `vX.Y.Z` tag publishes `X.Y.Z`, `X.Y` and `latest` (run `pnpm changeset version`, which bumps `package.json` and writes `CHANGELOG.md`
+  from the pending changesets, commit it as `chore: release vX.Y.Z`, then tag that commit and push the tag).
 
 It pushes to `ghcr.io/mvdwsoftware/mcdashboard-proxy` with the workflow's `GITHUB_TOKEN`; no secret has to be
 configured. Provenance and an SBOM are attached. The package is public, so anyone can pull it without an account.
@@ -57,5 +57,6 @@ newly created package ever starts private because of an organisation default, fl
 
 1. Open an issue first for larger changes.
 2. Add or update tests; `pnpm lint && pnpm test:coverage && pnpm build` must pass; `src/` stays at 100% coverage (only `src/index.ts`, the process entrypoint, is excluded).
-3. Describe the behaviour change and add an entry under *Unreleased* in the changelog.
+3. Describe the behaviour change and add a changeset (`pnpm changeset`: the semver bump and one or two sentences for the
+   changelog; see [.changeset/README.md](.changeset/README.md)). Internal work needs none.
 4. By contributing you agree your work is released under the [GNU AGPL v3 licence](LICENSE).
