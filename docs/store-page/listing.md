@@ -68,7 +68,7 @@ server:
 - **Health.** Both ends ping, a silent connection is dropped after 60 seconds, and the plugin reconnects with
   exponential backoff and jitter. `GET /tunnelz` and `mcdp_tunnel_connected` show the state.
 - **Versioned.** The proxy advertises the API features it can carry (`presets`, `history-points`, `upload`,
-  `client-verification`, `player-names`, `push`); the plugin publishes only the intersection, so an older proxy hides
+  `client-verification`, `player-names`, `push`, `actions`); the plugin publishes only the intersection, so an older proxy hides
   what it would drop instead of breaking it.
 
 [Tunnel documentation](https://mcdashboard.org/en/docs/proxy/#the-reverse-tunnel).

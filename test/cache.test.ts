@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { canonicalPlayer, freshness, pick, ResponseCache } from "../src/cache.js";
+import { canonicalAccept, canonicalPlayer, freshness, pick, ResponseCache } from "../src/cache.js";
 import { MemoryStore } from "../src/store.js";
 
 describe("cache rules", () => {
@@ -92,5 +92,22 @@ describe("response cache", () => {
     expect(freshness(200, { "cache-control": "public" }, "anonymous", 5)).toBeNull();
     expect(freshness(200, {}, "anonymous", 5)).toBeNull();
     expect(freshness(200, { "cache-control": "max-age=5" }, "anonymous", 5)).toBeNull();
+  });
+});
+
+describe("accepted tile kinds", () => {
+  it("reduces the header to the one kind the plugin knows", () => {
+    expect(canonicalAccept("actions")).toBe("actions");
+    expect(canonicalAccept(" tiles , Actions ")).toBe("actions");
+    expect(canonicalAccept("actionsx, other")).toBe("");
+    expect(canonicalAccept("")).toBe("");
+    expect(canonicalAccept(undefined)).toBe("");
+    expect(canonicalAccept("x".repeat(300) + ",actions")).toBe(""); // only the start of a long header is read
+  });
+
+  it("keys the cache apart for an app that can draw action tiles", () => {
+    const plain = ResponseCache.key("/v1/dashboards/a", "", "en", "p:1");
+    expect(ResponseCache.key("/v1/dashboards/a", "", "en", "p:1", "", "")).toBe(plain);
+    expect(ResponseCache.key("/v1/dashboards/a", "", "en", "p:1", "", "actions")).not.toBe(plain);
   });
 });

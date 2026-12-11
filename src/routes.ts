@@ -25,6 +25,7 @@ export type Match =
 
 const PLACEHOLDER_ID = /^[A-Za-z0-9_.-]{1,64}$/;
 const DASHBOARD_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const ACTION_ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
 
 interface Def {
   pattern: RegExp;
@@ -88,6 +89,23 @@ const DEFS: Def[] = [
   { pattern: /^\/v1\/dashboards\/([^/]+)$/, methods: { GET: read("dashboard") }, param: (v) => DASHBOARD_ID.test(v) },
   { pattern: /^\/v1\/dashboard$/, methods: { GET: read("dashboardLegacy") } },
   { pattern: /^\/v1\/devices\/self$/, methods: { DELETE: { name: "unpair", rate: "write", cacheable: false, hasBody: false } } },
+  {
+    // Actions (buttons and switches that run commands): what a player may run is private, running one changes the server.
+    // Never cached or replayed by the proxy; the plugin does the permission check, cooldown, rate limit and audit.
+    pattern: /^\/v1\/actions$/,
+    methods: { GET: { name: "actions", rate: "read", cacheable: false, hasBody: false } },
+  },
+  {
+    pattern: /^\/v1\/actions\/([^/]+)$/,
+    methods: { POST: { name: "actionRun", rate: "write", cacheable: false, hasBody: true } },
+    param: (v) => ACTION_ID.test(v),
+  },
+  {
+    // Confirming one run of an action that asks the player first: the answer is a single-use token, so never cached.
+    pattern: /^\/v1\/actions\/([^/]+)\/prepare$/,
+    methods: { POST: { name: "actionPrepare", rate: "write", cacheable: false, hasBody: true } },
+    param: (v) => ACTION_ID.test(v),
+  },
   {
     // Push notifications (plugin 1.0.1, licensed servers): a device's own settings, so private and never cached.
     pattern: /^\/v1\/devices\/self\/push$/,

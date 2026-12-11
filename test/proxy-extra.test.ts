@@ -55,6 +55,36 @@ describe("proxy limits and failures", () => {
     expect(plugin.seen.map((s) => s.method)).toEqual(["PUT", "GET", "GET"]); // the second GET was not served from a cache
   });
 
+  it("forwards a run of an action with its body and never caches it or the list", async () => {
+    const { plugin, port } = await setup({}, (_req, res) => { res.writeHead(200, { "content-type": "application/json" }).end('{"ok":true}'); return true; });
+    const headers = { authorization: "Bearer a.b.c", "content-type": "application/json" };
+    expect((await get(port, "/v1/actions/restart-warning", headers, "POST", '{"args":{"minutes":5}}')).status).toBe(200);
+    expect((await get(port, "/v1/actions", { authorization: "Bearer a.b.c" })).status).toBe(200);
+    expect((await get(port, "/v1/actions", { authorization: "Bearer a.b.c" })).status).toBe(200);
+    expect((await get(port, "/v1/actions/restart-warning/prepare", headers, "POST", "{}")).status).toBe(200);
+    expect((await get(port, "/v1/actions/restart-warning/prepare", headers, "POST", "{}")).status).toBe(200);
+    expect(plugin.seen.map((s) => `${s.method} ${s.url}`)).toEqual([
+      "POST /v1/actions/restart-warning", "GET /v1/actions", "GET /v1/actions",
+      "POST /v1/actions/restart-warning/prepare", "POST /v1/actions/restart-warning/prepare", // a token is never served twice
+    ]);
+  });
+
+  it("tells the plugin only whether the app can draw action tiles, and caches the two answers apart", async () => {
+    const { plugin, port } = await setup({}, (req, res) => {
+      const withActions = req.headers["x-mcdashboard-accept"] === "actions";
+      res.writeHead(200, { "content-type": "application/json", "cache-control": "public, max-age=30", vary: "Accept-Language, X-MCDashboard-Accept" })
+        .end(JSON.stringify({ items: withActions ? 2 : 1 }));
+      return true;
+    });
+    const body = async (extra: Record<string, string>) => JSON.parse((await get(port, "/v1/dashboards/main", extra)).body);
+    expect(await body({})).toEqual({ items: 1 });
+    expect(await body({ "x-mcdashboard-accept": "tiles, ACTIONS" })).toEqual({ items: 2 });
+    expect(await body({ "x-mcdashboard-accept": "actions" })).toEqual({ items: 2 }); // the same entry, from the cache
+    expect(await body({ "x-mcdashboard-accept": "something-else" })).toEqual({ items: 1 }); // unknown kinds are dropped
+    expect(plugin.seen).toHaveLength(2);
+    expect(plugin.seen.map((s) => s.headers["x-mcdashboard-accept"])).toEqual([undefined, "actions"]);
+  });
+
   it("lists the allowed methods, adding HEAD only where GET is allowed", async () => {
     const { port } = await setup();
     expect((await get(port, "/v1/auth")).headers.allow).toBe("POST");

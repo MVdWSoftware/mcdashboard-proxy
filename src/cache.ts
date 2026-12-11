@@ -30,7 +30,15 @@ export const PASS_HEADERS = ["content-type", "cache-control", "etag", "vary", "c
  * `X-MCDashboard-Player` is in the plugin's `Vary` on servers with `security.allow-player-names`; without it here,
  * every answer to such a server would be refused by `freshness` and caching would silently be off.
  */
-const KEYED_VARY = new Set(["authorization", "accept-language", "accept-encoding", "x-mcdashboard-player"]);
+const KEYED_VARY = new Set(["authorization", "accept-language", "accept-encoding", "x-mcdashboard-player", "x-mcdashboard-accept"]);
+
+/**
+ * The optional tile kinds an app says it can draw (`X-MCDashboard-Accept`), reduced to the ones the plugin knows, so the
+ * cache and the plugin only ever see `actions` or nothing, never an arbitrary client string.
+ */
+export function canonicalAccept(header: string | undefined): string {
+  return header !== undefined && header.slice(0, 256).split(",").some((t) => t.trim().toLowerCase() === "actions") ? "actions" : "";
+}
 
 /** Longest accepted `X-MCDashboard-Player`: a Minecraft name has 16 characters, a UUID 36. */
 export const MAX_PLAYER_HEADER = 64;
@@ -91,8 +99,10 @@ export class ResponseCache {
    * `scope` is "" for anonymous requests, or the identity of the caller (`p:<player>`, `t:<token hash>` or the typed
    * name `n:<player>`); `player` is the canonical typed name from `X-MCDashboard-Player`.
    */
-  static key(path: string, query: string, languages: string, scope = "", player = ""): string {
-    return "c:" + createHash("sha256").update(`${path}?${query}|${languages}|${scope}|${player}`).digest("base64url").slice(0, 32);
+  static key(path: string, query: string, languages: string, scope = "", player = "", accept = ""): string {
+    // `accept` is the canonical X-MCDashboard-Accept: an app that can draw action tiles gets different dashboards.
+    const tail = accept ? `|${accept}` : "";
+    return "c:" + createHash("sha256").update(`${path}?${query}|${languages}|${scope}|${player}${tail}`).digest("base64url").slice(0, 32);
   }
 
   async get(key: string): Promise<Cached | null> {

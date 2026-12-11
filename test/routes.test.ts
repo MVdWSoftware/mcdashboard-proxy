@@ -18,6 +18,7 @@ describe("route allowlist", () => {
       ["GET", "/v1/placeholders/max-players"], ["GET", "/v1/values?ids=a,b"], ["GET", "/v1/history/tps?since=100"],
       ["GET", "/v1/history/tps?since=100&points=150"],
       ["GET", "/v1/dashboards"], ["POST", "/v1/dashboards"], ["GET", "/v1/dashboards/main"], ["GET", "/v1/dashboard"],
+      ["GET", "/v1/actions"], ["POST", "/v1/actions/restart-warning"], ["POST", "/v1/actions/restart-warning/prepare"],
       ["DELETE", "/v1/devices/self"], ["GET", "/v1/devices/self/push"], ["PUT", "/v1/devices/self/push"], ["DELETE", "/v1/devices/self/push"],
     ] as const) expect(m(method, url).kind, `${method} ${url}`).toBe("route");
   });
@@ -38,6 +39,24 @@ describe("route allowlist", () => {
     expect(put.kind === "route" && put.route.hasBody && put.route.rate).toBe("write");
     expect(m("POST", "/v1/devices/self/push")).toEqual({ kind: "methodNotAllowed", allow: ["GET", "PUT", "DELETE"] });
     expect(m("GET", "/v1/devices/self/push?x=1").kind).toBe("badRequest");
+  });
+
+  it("routes the actions privately, and only running one writes", () => {
+    const list = m("GET", "/v1/actions");
+    expect(list.kind === "route" && list.route.cacheable).toBe(false);
+    const run = m("POST", "/v1/actions/save-all");
+    expect(run.kind === "route" && run.route.cacheable).toBe(false);
+    expect(run.kind === "route" && run.route.hasBody && run.route.rate).toBe("write");
+    expect(m("GET", "/v1/actions/save-all")).toEqual({ kind: "methodNotAllowed", allow: ["POST"] });
+    expect(m("POST", "/v1/actions")).toEqual({ kind: "methodNotAllowed", allow: ["GET"] });
+    expect(m("POST", "/v1/actions/Save_All").kind).toBe("notFound");
+    expect(m("POST", "/v1/actions/" + "a".repeat(49)).kind).toBe("notFound");
+    expect(m("GET", "/v1/actions?x=1").kind).toBe("badRequest");
+    const prepare = m("POST", "/v1/actions/save-all/prepare");
+    expect(prepare.kind === "route" && !prepare.route.cacheable && prepare.route.hasBody && prepare.route.rate).toBe("write");
+    expect(m("GET", "/v1/actions/save-all/prepare")).toEqual({ kind: "methodNotAllowed", allow: ["POST"] });
+    expect(m("POST", "/v1/actions/Save_All/prepare").kind).toBe("notFound");
+    expect(m("POST", "/v1/actions/save-all/other").kind).toBe("notFound");
   });
 
   it("validates the query so it cannot be used to bust the cache", () => {

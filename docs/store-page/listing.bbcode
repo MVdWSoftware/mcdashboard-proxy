@@ -49,7 +49,7 @@ server:
 
 [SIZE=5]• [B]Admission.[/B] The key is sent as a bearer token, never in the URL; an optional address allowlist, an attempt rate limit and TLS protect the upgrade. A peer outside the allowlist gets a plain [B]404[/B].[/SIZE]
 [SIZE=5]• [B]Health.[/B] Both ends ping, a silent connection is dropped after 60 seconds, and the plugin reconnects with exponential backoff and jitter. [B]GET /tunnelz[/B] and [B]mcdp_tunnel_connected[/B] show the state.[/SIZE]
-[SIZE=5]• [B]Versioned.[/B] The proxy advertises the API features it can carry ([B]presets[/B], [B]history-points[/B], [B]upload[/B], [B]client-verification[/B], [B]player-names[/B], [B]push[/B]); the plugin publishes only the intersection, so an older proxy hides what it would drop instead of breaking it.[/SIZE]
+[SIZE=5]• [B]Versioned.[/B] The proxy advertises the API features it can carry ([B]presets[/B], [B]history-points[/B], [B]upload[/B], [B]client-verification[/B], [B]player-names[/B], [B]push[/B], [B]actions[/B]); the plugin publishes only the intersection, so an older proxy hides what it would drop instead of breaking it.[/SIZE]
 
 [SIZE=5][URL='https://mcdashboard.org/en/docs/proxy/#the-reverse-tunnel']Tunnel documentation[/URL].[/SIZE]
 

@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { FillBudget } from "./budget.js";
-import { canonicalPlayer, freshness, MAX_PLAYER_HEADER, ResponseCache } from "./cache.js";
+import { canonicalAccept, canonicalPlayer, freshness, MAX_PLAYER_HEADER, ResponseCache } from "./cache.js";
 import type { Cached } from "./cache.js";
 import { bucket, ClientIp } from "./clientip.js";
 import type { Config } from "./config.js";
@@ -27,14 +27,14 @@ import { Upstream } from "./upstream.js";
 import type { UpstreamPort, UpstreamResponse } from "./upstream.js";
 
 const FORWARDED_REQUEST_HEADERS = ["accept", "accept-language", "authorization", "content-type", "if-none-match", "user-agent",
-  "x-mcdashboard-attestation", "x-mcdashboard-entitlement", "x-mcdashboard-player", "x-mcdashboard-purpose"];
+  "x-mcdashboard-accept", "x-mcdashboard-attestation", "x-mcdashboard-entitlement", "x-mcdashboard-player", "x-mcdashboard-purpose"];
 
 /**
  * Headers that shape an answer beyond the cache key: the plugin refuses or treats a client differently by User-Agent,
  * verifies an attestation, and may hide features by entitlement or handle a purpose differently. Two requests that
  * differ in one of them must never share an in-flight answer, so they are part of the coalescing key.
  */
-const COALESCE_HEADERS = ["user-agent", "x-mcdashboard-attestation", "x-mcdashboard-purpose", "x-mcdashboard-entitlement"];
+const COALESCE_HEADERS = ["user-agent", "x-mcdashboard-accept", "x-mcdashboard-attestation", "x-mcdashboard-purpose", "x-mcdashboard-entitlement"];
 
 /** Node's own header limit is 8 KiB; 4096 matches the attestation the plugin accepts, and hosts are at most 255. */
 const MAX_FORWARDED_HEADER = 4096;
@@ -154,7 +154,8 @@ export function createProxy(config: Config, store: Store, revocations: Revocatio
 
   async function serveCached(req: IncomingMessage, res: ServerResponse, method: string, path: string, query: string, target: string, forward: Record<string, string>, route: Route, scope: Scope, player: string, client: string): Promise<void> {
     const languages = canonicalLanguages(req.headers["accept-language"], config.languages);
-    const ck = ResponseCache.key(path, query, languages, scope.key && `${scope.key}#${await revocations.generation()}`, player);
+    const ck = ResponseCache.key(path, query, languages, scope.key && `${scope.key}#${await revocations.generation()}`, player,
+      canonicalAccept(req.headers["x-mcdashboard-accept"] as string | undefined));
     const entry = await cache.get(ck);
     const inm = req.headers["if-none-match"];
     if (entry && ResponseCache.fresh(entry)) {
@@ -273,6 +274,10 @@ export function createProxy(config: Config, store: Store, revocations: Revocatio
       const v = req.headers[name];
       if (typeof v === "string") h[name] = v.slice(0, MAX_FORWARDED_HEADER);
     }
+    // Only the tile kinds the plugin knows go through, in one canonical form: it is part of the cache key.
+    const accept = canonicalAccept(req.headers["x-mcdashboard-accept"] as string | undefined);
+    if (accept) h["x-mcdashboard-accept"] = accept;
+    else delete h["x-mcdashboard-accept"];
     // The plugin verifies client attestations against the Host the client used (its `security.client-verification.hosts`)
     // and would otherwise see the proxy's own address. Host is also what a terminator / CDN routes on.
     const host = req.headers.host;
