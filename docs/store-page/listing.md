@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://mcdashboard.org/en/docs/proxy/"><img src="https://mcdashboard.org/assets/store/proxy-logo.png" alt="MCDashboard-proxy" style="max-width:100%;height:auto;"></a>
+<a href="https://mcdashboard.org/en/docs/proxy/"><img src="https://mcdashboard.org/assets/store/proxy-logo.png?v=2" alt="MCDashboard-proxy" style="max-width:100%;height:auto;"></a>
 
 <strong>Free and open source under the AGPL-3.0. No paid proxy tier; the app and server licence are separate.</strong><br>
 <a href="https://mcdashboard.org/en/docs/proxy/">Documentation</a> · <a href="https://github.com/MVdWSoftware/mcdashboard-proxy">Source</a>

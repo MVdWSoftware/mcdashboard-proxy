@@ -196,7 +196,7 @@ def logo():
     icon_size = 160
     gap = 24
     start = (w - (icon_size + gap + word_width)) / 2
-    mark = Image.open(OUT / "proxy-icon.png").convert("RGBA").resize((icon_size, icon_size), Image.LANCZOS)
+    mark = Image.open(OUT / "proxy-icon.png").convert("RGBA").resize((icon_size * SS, icon_size * SS), Image.LANCZOS)  # the canvas is drawn at SS times the size
     img.alpha_composite(mark, (round(start * SS), (h - icon_size) // 2 * SS))
 
     text_x = start + icon_size + gap
@@ -206,7 +206,7 @@ def logo():
     d.rounded_rectangle([text_x * SS, rule_y, (text_x + 64) * SS, rule_y + 3 * SS],
                         radius=1.5 * SS, fill=hexc(GOLD))
     d.text((text_x * SS, 139 * SS), "A caching, rate-limiting edge for your Minecraft server.",
-           font=font("inter", 500, 18), fill=hexc(MUTED), anchor="ls")
+           font=font("inter", 500, 20), fill=hexc(MUTED), anchor="ls")
     finish(img, w, h).save(OUT / "proxy-logo.png", optimize=True)
 
 
